@@ -1,6 +1,6 @@
 # Quota Glass
 
-当前版本 **0.4.3** 支持压缩及归档日志、CC Switch 历史热力图补录，以及可调的账户额度刷新间隔。详见 [0.4.3 更新说明](docs/RELEASE-0.4.3.md)。
+当前版本 **0.4.4** 默认打开简化窗口，并支持手动刷新 OpenAI 模型价格。详见 [0.4.4 更新说明](docs/RELEASE-0.4.4.md)。
 
 根据 MyCodex 参考图片设计的本地 Codex 用量桌面工具。详细设计见 [docs/DESIGN.md](docs/DESIGN.md)，模型与额度设计见 [docs/DESIGN-0.3.md](docs/DESIGN-0.3.md)，窗口与外观修复见 [docs/DESIGN-0.4.md](docs/DESIGN-0.4.md)。
 
@@ -22,7 +22,7 @@
 
 ## 启动
 
-从 [GitHub Releases](https://github.com/Super-55/Gpt_Quota/releases) 获取已发布的 Windows x64 安装包。运行环境已随包提供。升级时先从托盘退出旧版。当前源码构建的应用启动时默认显示简化窗口，可在窗口底部打开主窗口。
+从 [GitHub Releases](https://github.com/Super-55/Gpt_Quota/releases) 获取 Windows x64 安装包。运行环境已随包提供。升级时先从托盘退出旧版。应用启动时默认显示简化窗口，可在窗口底部打开主窗口。
 
 实时额度需要接收者已安装并登录自己的 Codex CLI，且终端可以执行 `codex`。没有 CLI 时仍可读取本机日志或使用演示模式。安装包不含个人日志、设置或登录凭据。
 
@@ -55,7 +55,7 @@ npm run pack:installer
 
 Windows 免安装程序输出到 `release`。关闭主窗口会保留托盘，从托盘菜单退出应用。
 
-安装器构建输出为 `release/installer/QuotaGlass-Setup-0.4.3-x64.exe`。应用在当前 Windows 用户目录保存设置和统计缓存。
+安装器构建输出为 `release/installer/QuotaGlass-Setup-0.4.4-x64.exe`。应用在当前 Windows 用户目录保存设置和统计缓存。
 
 `npm test` 覆盖日志读取、历史补录、额度轮询和设置迁移。`node scripts/installer-smoke.mjs` 可验证从实际安装包提取的应用及首次使用流程。Windows 安装包目前未进行代码签名。
 

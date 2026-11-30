@@ -58,24 +58,31 @@ try {
   assert.equal(report.asarSha256, digest(await readFile(builtArchive)));
   const names = asar.listPackage(archive).map(name => name.replaceAll('\\', '/'));
   assert.ok(names.includes('/assets/QuotaGlass.ico') && names.includes('/assets/QuotaGlass.png'));
-  assert.ok(!names.some(name => /(?:^|\/)(?:quota\.sqlite(?:-wal|-shm)?|auth\.json|\.codex|\.cache|artifacts)(?:\/|$)|\.jsonl$/i.test(name)));
+  assert.ok(!names.some(name => /(?:^|\/)(?:auth\.json|\.env(?:\.[^/]+)?|\.codex|\.cache|artifacts)(?:\/|$)|\.(?:sqlite(?:-wal|-shm)?|jsonl(?:\.gz|\.zst)?|lnk)$/i.test(name)));
   report.checks.push('installer payload matches verified app.asar and includes icons without personal logs/settings/auth');
   const recipientHome = path.join(work, '个人目录');
-  const codexHome = version === '0.4.3' ? path.join(recipientHome, '.codex') : path.join(work, '个人 Codex');
+  const codexHome = path.join(recipientHome, '.codex');
   const profile = path.join(work, '用户配置');
   const executable = path.join(appDirectory, 'Quota Glass.exe');
   const errors = [];
   const start = async () => {
     app = await electron.launch({ executablePath: executable, args: [], env: {
-      ...process.env, ...(version === '0.4.3' ? { USERPROFILE: recipientHome } : {}),
+      ...process.env, USERPROFILE: recipientHome,
       CODEX_HOME: codexHome, QUOTA_TEST_USER_DATA: profile,
       QUOTA_DEV_URL: '', QUOTA_TEST_DISABLE_ACCOUNT_POLL: '1'
     }, timeout: 30000 });
+    const startup = await app.firstWindow();
+    await startup.getByTestId('app-ready').waitFor();
+    assert.equal(new URL(startup.url()).searchParams.get('compact'), '1');
+    assert.equal(app.windows().length, 1);
+    await startup.getByRole('table', { name: '模型价格' }).getByRole('rowheader', { name: 'GPT-6.2 Astra' }).waitFor();
+    assert.equal(await startup.evaluate(() => window.quota.getModelPrices()), null);
     const windows = await getDesktopWindows(app);
     for (const page of Object.values(windows)) page.on('pageerror', error => errors.push(error.message));
     return windows;
   };
   let { main: page, compact } = await start();
+  report.checks.push('extracted installer starts in compact mode and shows built-in prices on a fresh profile');
   const native = await app.evaluate(({ app }) => ({ version: app.getVersion(), packaged: app.isPackaged, profile: app.getPath('userData') }));
   assert.equal(native.version, version); assert.equal(native.packaged, true);
   assert.equal(path.normalize(native.profile), path.normalize(profile));
@@ -106,7 +113,7 @@ try {
   assert.equal(data.summary.lifetime.total, 1800);
   assert.equal(data.models.find(model => model.name === 'recipient-model')?.lifetime.total, 1800);
   report.checks.push('recipient logs discovered without selecting a developer-specific directory');
-  if (version === '0.4.3') {
+  {
     const archive = path.join(codexHome, 'archived_sessions');
     await mkdir(archive);
     const historical = new Date(); historical.setDate(historical.getDate() - 60);
@@ -147,16 +154,14 @@ try {
   await page.getByRole('button', { name: '设置', exact: true }).click();
   const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true });
   await settingsDialog.waitFor();
-  if (version === '0.4.3') {
-    const interval = settingsDialog.getByLabel('账户额度刷新');
-    assert.equal(await interval.inputValue(), '5');
-    assert.deepEqual(await interval.locator('option').allTextContents(), ['5 秒', '10 秒', '30 秒', '1 分钟']);
-    await interval.selectOption('30');
-    await settingsDialog.getByRole('button', { name: '保存设置' }).click();
-    await page.getByRole('button', {name: '用量趋势', exact: true}).click();
-    await page.getByTestId('quota-five-hour').getByText('每 30 秒自动更新', { exact: false }).waitFor();
-    report.checks.push('quota interval setting presents all four choices and takes effect in the 5h card');
-  } else await page.keyboard.press('Escape');
+  const interval = settingsDialog.getByLabel('账户额度刷新');
+  assert.equal(await interval.inputValue(), '5');
+  assert.deepEqual(await interval.locator('option').allTextContents(), ['5 秒', '10 秒', '30 秒', '1 分钟']);
+  await interval.selectOption('30');
+  await settingsDialog.getByRole('button', { name: '保存设置' }).click();
+  await page.getByRole('button', {name: '用量趋势', exact: true}).click();
+  await page.getByTestId('quota-five-hour').getByText('每 30 秒自动更新', { exact: false }).waitFor();
+  report.checks.push('quota interval setting presents all four choices and takes effect in the 5h card');
   assert.equal(await page.getByRole('dialog').count(), 0);
   report.checks.push('all five pages and settings work in extracted installed runtime');
   const pinned = await page.evaluate(() => window.quota.saveSettings({ alwaysOnTop: true, theme: 'graphite' }));
@@ -164,7 +169,7 @@ try {
   await page.evaluate(() => window.quota.openCompact());
   await compact.getByTestId('app-ready').waitFor();
   assert.equal((await compact.evaluate(() => window.quota.getDashboard())).summary.lifetime.total, expectedTotal);
-  if (version === '0.4.3') await compact.getByTestId('quota-five-hour').getByText('每 30 秒自动更新', { exact: false }).waitFor();
+  await compact.getByTestId('quota-five-hour').getByText('每 30 秒自动更新', { exact: false }).waitFor();
   const compactState = () => app.evaluate(({ BrowserWindow }) => {
     const compactWindow = BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes('compact=1'));
     return {visible: compactWindow.isVisible(), pinned: compactWindow.isAlwaysOnTop()};
@@ -181,7 +186,7 @@ try {
   data = await page.evaluate(() => window.quota.getDashboard());
   assert.equal(data.summary.lifetime.total, expectedTotal);
   assert.equal(data.settings.theme, 'graphite'); assert.equal(data.settings.alwaysOnTop, true);
-  if (version === '0.4.3') assert.equal(data.settings.quotaRefreshSeconds, 30);
+  assert.equal(data.settings.quotaRefreshSeconds, 30);
   assert.deepEqual(errors, []);
   report.checks.push('recipient settings and cache persist after restart without renderer errors');
   report.installerBytes = (await readFile(setup)).length;
