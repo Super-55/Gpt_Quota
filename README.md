@@ -4,9 +4,25 @@
 
 根据 MyCodex 参考图片设计的本地 Codex 用量桌面工具。详细设计见 [docs/DESIGN.md](docs/DESIGN.md)，模型与额度设计见 [docs/DESIGN-0.3.md](docs/DESIGN-0.3.md)，窗口与外观修复见 [docs/DESIGN-0.4.md](docs/DESIGN-0.4.md)。
 
+## 界面预览
+
+截图使用内置演示数据，展示当前源码构建的界面。
+
+### 简化窗口 · 额度与模型价格
+
+<img src="docs/screenshots/compact-pricing.png" width="440" alt="Quota Glass 简化窗口，显示演示额度和可手动刷新的 OpenAI 模型价格表">
+
+### 主窗口 · 用量趋势
+
+![主窗口的 Token 总量、用量热力图与近 7 天用量曲线](docs/screenshots/usage-trends.png)
+
+### 主窗口 · 模型用量
+
+![模型用量页面，展示按模型统计的近 7 天 Token 明细](docs/screenshots/model-usage.png)
+
 ## 启动
 
-从 [GitHub Releases](https://github.com/Super-55/Gpt_Quota/releases) 获取 Windows x64 安装包。运行环境已随包提供。升级时先从托盘退出旧版。
+从 [GitHub Releases](https://github.com/Super-55/Gpt_Quota/releases) 获取已发布的 Windows x64 安装包。运行环境已随包提供。升级时先从托盘退出旧版。当前源码构建的应用启动时默认显示简化窗口，可在窗口底部打开主窗口。
 
 实时额度需要接收者已安装并登录自己的 Codex CLI，且终端可以执行 `codex`。没有 CLI 时仍可读取本机日志或使用演示模式。安装包不含个人日志、设置或登录凭据。
 
@@ -50,6 +66,7 @@ Windows 免安装程序输出到 `release`。关闭主窗口会保留托盘，�
 - 桌面本地模式默认每 5 秒自动只读查询账户额度。设置支持 5 秒、10 秒、30 秒和 1 分钟。本地额度快照会显示来源和时间。
 - 5 小时额度只匹配账户提供的 300 分钟窗口，缺少时显示未知；到期等待账户新结果，不自动回满。
 - 模型用量按每轮日志归属，缺少字段归入未知模型；同一会话使用多个模型时分别计入各自会话数。
+- 简化窗口的模型价格表按 OpenAI API 标准短上下文展示 GPT-5.6 及更新型号的单价，单位为美元 / 百万 Token。点击「刷新价格」才联网读取官方定价，成功后把结果保存在本机。
 - Skill 显示可识别的 `SKILL.md` 文档加载次数，不代表成功执行；工具不提供伪精确 Token 费用。
 - 多机器、已删除日志、未记录的压缩调用、未标明继承关系的分叉可能导致本地覆盖不完整。读取起点以前的首次累计值只能归入记录首次出现的日期。
 - JSON 导出包含项目路径、会话 ID 和统计；分享前请自行检查路径信息。不会包含对话正文或认证信息。

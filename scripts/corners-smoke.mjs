@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Store } from '../electron/store.mjs';
 import { DEFAULT_SETTINGS } from '../electron/defaults.mjs';
+import { getDesktopWindows } from './desktop-windows.mjs';
 
 const root=process.cwd(),out=path.join(root,'artifacts','corners-v041'),work=path.join(root,'.cache',`corners-${Date.now()}`);
 await mkdir(out,{recursive:true});await mkdir(work,{recursive:true});
@@ -11,8 +12,7 @@ const store=new Store(path.join(work,'quota.sqlite'));store.saveSettings({...DEF
 const app=await electron.launch({...(process.env.QUOTA_CORNERS_EXE?{executablePath:process.env.QUOTA_CORNERS_EXE,args:[]}:{args:[root]}),env:{...process.env,QUOTA_TEST_USER_DATA:work,QUOTA_TEST_DISABLE_ACCOUNT_POLL:'1'},timeout:30000});
 const report={passed:false,cases:[],executable:process.env.QUOTA_CORNERS_EXE||'source'};
 try {
-  let page=await app.firstWindow();await page.getByTestId('app-ready').waitFor();
-  const ready=app.waitForEvent('window');await page.evaluate(()=>window.quota.openCompact());let compact=await ready;await compact.getByTestId('app-ready').waitFor();
+  let { main: page, compact } = await getDesktopWindows(app);
   await app.evaluate(async({BrowserWindow,screen})=>{
     const area=screen.getPrimaryDisplay().workArea;
     globalThis.cornerBackdrop=new BrowserWindow({...area,frame:false,show:false,skipTaskbar:true,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});

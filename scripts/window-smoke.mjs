@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline';
 import path from 'node:path';
 import { Store } from '../electron/store.mjs';
 import { DEFAULT_SETTINGS } from '../electron/defaults.mjs';
+import { getDesktopWindows } from './desktop-windows.mjs';
 
 const root=process.cwd(), work=path.join(root,'.cache',`window-test-${Date.now()}`), output=path.join(root,'artifacts','window-v4');
 await mkdir(work,{recursive:true});await mkdir(output,{recursive:true});
@@ -14,7 +15,8 @@ const app=await electron.launch({...(process.env.QUOTA_WINDOW_EXE?{executablePat
 let pointer, originalPoint;
 const report={passed:false,checks:[],gestures:[]};
 try {
-  const page=await app.firstWindow();await page.getByTestId('app-ready').waitFor();
+  const { main: page, compact } = await getDesktopWindows(app);
+  await compact.evaluate(()=>window.quota.hideCompact());
   const cursor=await app.evaluate(({screen})=>screen.getCursorScreenPoint());
   originalPoint=await app.evaluate(({screen},cursor)=>screen.dipToScreenPoint(cursor),cursor);
   pointer=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts','native-pointer.ps1')],{windowsHide:true,stdio:['pipe','pipe','pipe']});
@@ -43,7 +45,7 @@ try {
   // Consecutive short drags catch pointer-capture and cancelled-frame cleanup bugs.
   for(let index=0;index<3;index++)await resize(page,'se',{x:28,y:22},false,1);
   report.checks.push('three consecutive short pointer gestures remain responsive');
-  const ready=app.waitForEvent('window');await page.evaluate(()=>window.quota.openCompact());const compact=await ready;await compact.getByTestId('app-ready').waitFor();
+  await compact.evaluate(()=>window.quota.openCompact());
   await resize(compact,'se',{x:50,y:40},true);
   await compact.getByRole('button',{name:'置顶紧凑面板',exact:true}).click();
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('compact=1')).isAlwaysOnTop()),true);

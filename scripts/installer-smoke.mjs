@@ -7,6 +7,7 @@ import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
+import { getDesktopWindows } from './desktop-windows.mjs';
 
 const root = process.cwd();
 const version = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version;
@@ -70,12 +71,11 @@ try {
       CODEX_HOME: codexHome, QUOTA_TEST_USER_DATA: profile,
       QUOTA_DEV_URL: '', QUOTA_TEST_DISABLE_ACCOUNT_POLL: '1'
     }, timeout: 30000 });
-    const page = await app.firstWindow();
-    page.on('pageerror', error => errors.push(error.message));
-    await page.getByTestId('app-ready').waitFor();
-    return page;
+    const windows = await getDesktopWindows(app);
+    for (const page of Object.values(windows)) page.on('pageerror', error => errors.push(error.message));
+    return windows;
   };
-  let page = await start();
+  let { main: page, compact } = await start();
   const native = await app.evaluate(({ app }) => ({ version: app.getVersion(), packaged: app.isPackaged, profile: app.getPath('userData') }));
   assert.equal(native.version, version); assert.equal(native.packaged, true);
   assert.equal(path.normalize(native.profile), path.normalize(profile));
@@ -161,10 +161,7 @@ try {
   report.checks.push('all five pages and settings work in extracted installed runtime');
   const pinned = await page.evaluate(() => window.quota.saveSettings({ alwaysOnTop: true, theme: 'graphite' }));
   assert.equal(pinned.settings.alwaysOnTop, true);
-  const opened = app.waitForEvent('window');
   await page.evaluate(() => window.quota.openCompact());
-  const compact = await opened;
-  compact.on('pageerror', error => errors.push(error.message));
   await compact.getByTestId('app-ready').waitFor();
   assert.equal((await compact.evaluate(() => window.quota.getDashboard())).summary.lifetime.total, expectedTotal);
   if (version === '0.4.3') await compact.getByTestId('quota-five-hour').getByText('每 30 秒自动更新', { exact: false }).waitFor();
@@ -180,7 +177,7 @@ try {
   assert.equal(nativeState.pinned, true, `compact native state ${JSON.stringify(nativeState)}`);
   report.checks.push('compact window shares recipient data and native always-on-top works');
   await app.close(); app = undefined;
-  page = await start();
+  ({ main: page } = await start());
   data = await page.evaluate(() => window.quota.getDashboard());
   assert.equal(data.summary.lifetime.total, expectedTotal);
   assert.equal(data.settings.theme, 'graphite'); assert.equal(data.settings.alwaysOnTop, true);

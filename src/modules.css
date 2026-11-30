@@ -2,6 +2,20 @@
 .quota-window-value>div{display:flex;gap:12px;align-items:baseline}.quota-window-value strong{font-size:32px;letter-spacing:-1px;line-height:1.2}.quota-window-value span{font-size:11px;color:var(--muted)}
 .quota-reset{display:flex;align-items:center;gap:9px;margin-top:18px;color:#f5b8d5}.quota-reset>div{display:grid;gap:5px}.quota-reset strong{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}.quota-reset time{font-size:11px;color:var(--muted)}
 .quota-window-note{font-size:10px;color:var(--muted);line-height:1.7;margin:14px 0 0}.quota-window[data-stale=true] .meter{opacity:.6}
+
+.compact .pricing-panel .panel-head{margin-bottom:8px}
+.pricing-refresh{padding:5px 8px;min-height:28px;font-size:11px;white-space:nowrap}
+.pricing-basis,.pricing-status{font-size:11px;line-height:1.45;color:var(--muted)}
+.pricing-table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
+.pricing-table th,.pricing-table td{padding:6px 0 6px 6px;text-align:right}
+.pricing-table th:first-child{width:40%;padding-left:0;text-align:left;overflow-wrap:anywhere}
+.pricing-table thead th{font-size:11px;font-weight:500;color:var(--muted)}
+.pricing-table tbody th,.pricing-table td{border-top:1px solid var(--border)}
+.pricing-table tbody th{font-weight:600}
+.pricing-table td{overflow-wrap:anywhere}
+.pricing-status{padding-top:8px;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+.pricing-status .error{margin-top:4px}
+
 .navigation{flex-wrap:wrap}.navigation nav{flex-wrap:wrap}.navigation>span{margin-left:auto}
 .models-panel>.panel-head{gap:18px;flex-wrap:wrap}.model-periods{display:flex;gap:3px;padding:3px;border:1px solid var(--border);border-radius:9px;background:#ffffff04}.model-periods button{border:0;background:transparent;font-size:11px;padding:6px 12px;color:var(--muted)}.model-periods .active{color:#fff2f8;background:#f5a4cc29}
 .model-summary{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:20px;padding:9px 0 17px;border-bottom:1px solid var(--border)}.model-summary>div{display:grid;gap:9px}.model-summary span{font-size:11px;color:var(--muted)}.model-summary strong{font-size:25px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}.model-summary small{font-size:11px;font-weight:400;color:var(--muted)}.model-hint{font-size:10px;line-height:1.8;color:var(--muted);margin:14px 0}

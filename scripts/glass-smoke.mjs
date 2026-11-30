@@ -4,12 +4,14 @@ import path from 'node:path';
 import { mkdir,writeFile } from 'node:fs/promises';
 import { Store } from '../electron/store.mjs';
 import { DEFAULT_SETTINGS } from '../electron/defaults.mjs';
+import { getDesktopWindows } from './desktop-windows.mjs';
 const root=process.cwd(),work=path.join(root,'.cache',`glass-${Date.now()}`);await mkdir(work,{recursive:true});await mkdir('artifacts',{recursive:true});
 const store=new Store(path.join(work,'quota.sqlite'));store.saveSettings({...DEFAULT_SETTINGS,source:'demo'});store.close();
 const app=await electron.launch({...(process.env.QUOTA_GLASS_EXE?{executablePath:process.env.QUOTA_GLASS_EXE,args:[]}:{args:[root]}),env:{...process.env,QUOTA_TEST_USER_DATA:work,QUOTA_TEST_DISABLE_ACCOUNT_POLL:'1'},timeout:30000});
 const errors=[],report={passed:false,checks:[],compositor:[],animation:{}};
 try{
- const page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));await page.getByTestId('app-ready').waitFor();await page.emulateMedia({reducedMotion:'no-preference'});
+ const { main: page, compact } = await getDesktopWindows(app);
+ page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'no-preference'});
  const before=await page.locator('.chart-beam.core').first().evaluate(el=>getComputedStyle(el).strokeDashoffset);await page.waitForTimeout(350);const after=await page.locator('.chart-beam.core').first().evaluate(el=>getComputedStyle(el).strokeDashoffset);assert.notEqual(before,after);report.animation.lineDash={before,after};
  const meterBefore=await page.locator('.meter > span').first().evaluate(el=>getComputedStyle(el,'::after').transform);await page.waitForTimeout(350);const meterAfter=await page.locator('.meter > span').first().evaluate(el=>getComputedStyle(el,'::after').transform);assert.notEqual(meterBefore,meterAfter);report.animation.meter={before:meterBefore,after:meterAfter};
  async function compositor(compact,expanded=false){return app.evaluate(async({BrowserWindow,desktopCapturer,screen},args)=>{
@@ -34,7 +36,7 @@ try{
  },{root,compact,expanded});}
  report.compositor.push(await compositor(false));
  await page.evaluate(()=>window.quota.controlWindow('expand'));report.compositor.push(await compositor(false,true));await page.evaluate(()=>window.quota.controlWindow('expand'));report.compositor.push(await compositor(false));
- const compactReady=app.waitForEvent('window');await page.evaluate(()=>window.quota.openCompact());const compact=await compactReady;await compact.getByTestId('app-ready').waitFor();
+ await compact.evaluate(()=>window.quota.openCompact());
  report.compositor.push(await compositor(true));
  for(const result of report.compositor){const [a,b]=result.captures;const delta=a.pixel.slice(0,3).reduce((n,value,i)=>n+Math.abs(value-b.pixel[i]),0);result.pixelDelta=delta;assert.ok(delta>50,`native compositor must show background change: ${delta}`);const panelDelta=a.panelPixel.slice(0,3).reduce((n,value,i)=>n+Math.abs(value-b.panelPixel[i]),0);result.panelDelta=panelDelta;assert.ok(panelDelta>50,`panel must transmit external background: ${panelDelta}`);}
  await page.emulateMedia({reducedMotion:'reduce'});const reduced=await page.locator('.chart-beam.core').first().evaluate(el=>getComputedStyle(el).animationName);assert.equal(reduced,'none');

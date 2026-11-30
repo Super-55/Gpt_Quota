@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('quota', Object.freeze({
   getDashboard: () => ipcRenderer.invoke('dashboard:get'),
   refresh: () => ipcRenderer.invoke('data:refresh'),
+  getModelPrices: () => ipcRenderer.invoke('pricing:get'),
+  refreshModelPrices: () => ipcRenderer.invoke('pricing:refresh'),
   saveSettings: settings => ipcRenderer.invoke('settings:save', settings),
   chooseDirectory: () => ipcRenderer.invoke('directory:choose'),
   openCompact: () => ipcRenderer.invoke('window:compact'),

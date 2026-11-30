@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, dialog, screen, nativeTheme } from 'electron';
+import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, dialog, net, screen, nativeTheme } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,9 +14,13 @@ import { createQuotaMonitor } from './quota-monitor.mjs';
 import { createWindowGestures } from './window-gestures.mjs';
 import { roundedWindowShape } from './window-shape.mjs';
 import { readCcSwitchHistory } from './cc-switch-history.mjs';
+import { fetchModelPrices } from './model-pricing.mjs';
 
 const directory=path.dirname(fileURLToPath(import.meta.url));
 const queueSettingsSave=createSerialQueue();
+const pricingShutdown = new AbortController();
+const modelPricingKey = 'model-pricing';
+let pricingRefreshPromise;
 let mainWindow,compactWindow,tray,store,collector,settings,lastScan,dashboard,refreshPromise,timer,quitting=false,liveQuota=null,quotaMonitor,quotaError='',backgroundWarning='';
 const expandedBounds=new Map();
 const roundedBounds=new WeakMap();
@@ -26,7 +30,7 @@ const windowGestures=createWindowGestures({getCursorPoint:()=>screen.getCursorSc
 if(process.env.QUOTA_TEST_USER_DATA && path.isAbsolute(process.env.QUOTA_TEST_USER_DATA)) app.setPath('userData',process.env.QUOTA_TEST_USER_DATA);
 const lock=app.requestSingleInstanceLock();
 if(!lock) app.quit();
-app.on('second-instance',()=>showMain());
+app.on('second-instance',()=>{if(!quitting&&settings)showCompact();});
 function iconImage(size=32) {
   const branded=nativeImage.createFromPath(path.join(directory,'../assets/QuotaGlass.png'));
   if(!branded.isEmpty())return branded.resize({width:size,height:size});
@@ -115,7 +119,10 @@ function requestMaterialUpdate(){
 function showMain(){ if(!mainWindow || mainWindow.isDestroyed())mainWindow=createWindow(); else {mainWindow.show();mainWindow.focus();} }
 function showCompact(){
   if(!compactWindow || compactWindow.isDestroyed())compactWindow=createWindow(true);
-  else {compactWindow.show();compactWindow.focus();}
+  else {
+    if(compactWindow.isMinimized())compactWindow.restore();
+    compactWindow.show();compactWindow.focus();
+  }
   compactWindow.setAlwaysOnTop(settings.alwaysOnTop);
 }
 function configureTimer(){clearInterval(timer);timer=setInterval(()=>refresh().catch(()=>{}),settings.refreshSeconds*1000);timer.unref();}
@@ -158,6 +165,18 @@ function bindIPC(){
   });
   handle('dashboard:get',()=>dashboard || refresh());
   handle('data:refresh',()=>refresh());
+  handle('pricing:get', () => store.getMetadata(modelPricingKey));
+  handle('pricing:refresh', () => {
+    if (!pricingRefreshPromise) {
+      pricingRefreshPromise = fetchModelPrices(net.fetch, pricingShutdown.signal)
+        .then(pricing => {
+          store.setMetadata(modelPricingKey, pricing);
+          return pricing;
+        })
+        .finally(() => { pricingRefreshPromise = null; });
+    }
+    return pricingRefreshPromise;
+  });
   handle('settings:save',patch=>queueSettingsSave(async()=>{
     if(refreshPromise)await refreshPromise;
     const old=settings;const next=validateSettings(patch,settings);
@@ -204,7 +223,8 @@ function bindIPC(){
 app.on('before-quit',event=>{
   if(quitting)return;
   event.preventDefault();quitting=true;clearTimeout(materialTimer);clearInterval(timer);quotaMonitor?.stop();abortAccountReads();
-  Promise.resolve(refreshPromise).catch(()=>{}).finally(()=>{store?.close();app.quit();});
+  pricingShutdown.abort();
+  Promise.allSettled([refreshPromise, pricingRefreshPromise]).then(()=>{store?.close();app.quit();});
 });
 app.on('window-all-closed',()=>{});
 if(lock)app.whenReady().then(async()=>{
@@ -224,5 +244,5 @@ if(lock)app.whenReady().then(async()=>{
     const previous=dashboard||buildDashboard();
     dashboard={...previous,quota:liveQuota?selectQuota(liveQuota,new Date(),'live'):previous.quota,quota5h:liveQuota?selectQuotaWindow(liveQuota,300,new Date(),'live'):previous.quota5h,diagnostics:[...previous.diagnostics.filter(note=>!note.startsWith('账户额度自动读取失败')),...(quotaError?[quotaError]:[])]};publishDashboard();
   }});
-  showMain();configureTimer();await refresh();void quotaMonitor.start().catch(()=>{});
+  showCompact();configureTimer();await refresh();void quotaMonitor.start().catch(()=>{});
 }).catch(error=>{console.error(error);dialog.showErrorBox('Quota Glass 启动失败',error.message);app.quit();});

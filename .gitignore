@@ -4,3 +4,16 @@ release/
 artifacts/
 *.log
 .cache/
+
+*.lnk
+.env
+.env.*
+!.env.example
+auth.json
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.jsonl
+*.jsonl.gz
+*.jsonl.zst
+quota-glass-*.json
